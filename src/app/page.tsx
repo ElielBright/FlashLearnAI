@@ -196,7 +196,7 @@ export default function Home() {
               type="file" 
               ref={fileInputRef} 
               className="hidden" 
-              accept=".pptx,.pdf,.docx,.xlsx" 
+              accept=".pptx,.pdf,.docx,.xlsx,.png,.jpg,.jpeg,.webp,.bmp" 
               onChange={handleFileChange}
             />
             <Layers className="w-14 h-14 mx-auto text-slate-400 dark:text-slate-500 mb-5" />
@@ -204,7 +204,7 @@ export default function Home() {
               {file ? file.name : "Click to browse or drag your file"}
             </h3>
             <p className="text-slate-500 dark:text-slate-400 text-sm mb-6">
-              Supports .pptx, .docx, .xlsx, and .pdf
+              Supports .pptx, .docx, .xlsx, .pdf, and images (.png, .jpg, .webp)
             </p>
 
             {/* User instructions input */}

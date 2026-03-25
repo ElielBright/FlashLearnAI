@@ -25,6 +25,13 @@ export async function extractTextFromFile(buffer: Buffer, originalFilename: stri
       case ".xlsx":
         text = await extractXlsx(buffer);
         break;
+      case ".png":
+      case ".jpg":
+      case ".jpeg":
+      case ".webp":
+      case ".bmp":
+        text = await extractImage(buffer);
+        break;
       default:
         throw new Error(`Unsupported file type: ${ext}`);
     }
@@ -84,11 +91,34 @@ async function extractDocx(buffer: Buffer): Promise<string> {
  * Extract text from PDF using pdf-parse.
  */
 async function extractPdf(buffer: Buffer): Promise<string> {
-  // Dynamic import to avoid Next.js bundling issues with pdf-parse
+  // Polyfill browser globals that pdfjs-dist expects but don't exist in Node.js
+  const g = globalThis as Record<string, unknown>;
+  if (typeof g.DOMMatrix === "undefined") {
+    g.DOMMatrix = class DOMMatrix {
+      m: number[];
+      constructor(init?: string | number[]) {
+        this.m = Array.isArray(init) ? init : [1, 0, 0, 1, 0, 0];
+      }
+      get a() { return this.m[0]; }
+      get b() { return this.m[1]; }
+      get c() { return this.m[2]; }
+      get d() { return this.m[3]; }
+      get e() { return this.m[4]; }
+      get f() { return this.m[5]; }
+      isIdentity = true;
+      is2D = true;
+    } as unknown as typeof globalThis.DOMMatrix;
+  }
+
+  // Import from the internal lib path to skip pdf-parse's index.js which
+  // runs a test PDF open() check at load time — fails in Next.js server bundles.
   // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const pdfParse = require("pdf-parse");
-  const data = await pdfParse(buffer);
-  return data.text;
+  const pdfParseModule = require("pdf-parse/lib/pdf-parse.js");
+  const pdfParse = typeof pdfParseModule === "function"
+    ? pdfParseModule
+    : pdfParseModule.default;
+  const result = await pdfParse(buffer);
+  return result.text;
 }
 
 /**
@@ -112,4 +142,15 @@ async function extractXlsx(buffer: Buffer): Promise<string> {
   }
 
   return texts.join("\n");
+}
+
+/**
+ * Extract text from images using Tesseract.js OCR.
+ */
+async function extractImage(buffer: Buffer): Promise<string> {
+  const { createWorker } = await import("tesseract.js");
+  const worker = await createWorker("eng");
+  const { data: { text } } = await worker.recognize(buffer);
+  await worker.terminate();
+  return text;
 }
