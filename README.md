@@ -1,36 +1,112 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ⚡ FlashLearnAI
 
-## Getting Started
+**FlashLearnAI** is an intelligent, privacy-first web application that automatically generates high-quality study flashcards directly from your lecture slides, documents, and notes. Built on top of **Next.js**, **LangChain**, and **Ollama**, it runs its AI models entirely locally—meaning your data never leaves your machine.
 
-First, run the development server:
+---
+
+## ✨ Features
+
+- 🧠 **100% Local AI Processing:** Uses [Ollama](https://ollama.ai/) to run state-of-the-art open-source models (`qwen2.5:3b` for generation, `nomic-embed-text` for embeddings) locally. No API keys needed.
+- 📄 **Multi-Format Document Support:** Upload PDFs, Word documents, PowerPoint presentations, and more.
+- 🎯 **Intelligent Topic Mapping:** Automatically uses a RAG (Retrieval-Augmented Generation) pipeline to extract major themes and generate context-accurate flashcards.
+- 📇 **Multiple Export Options:**
+  - **Anki (.txt):** Ready to be imported directly into Anki.
+  - **Printable HTML:** A gorgeous, self-contained offline web page that lets you flip cards, use keyboard shortcuts, and study anywhere without an internet connection.
+  - **JSON:** For developers or other custom integrations.
+- 🎨 **Modern, Beautiful UI:** Built with **Tailwind CSS**, **Framer Motion**, and **Base UI** for a sleek, responsive, and engaging user experience.
+
+---
+
+## 🛠️ Tech Stack
+
+- **Framework:** Next.js (App Router), React 19
+- **Styling:** Tailwind CSS, Framer Motion, Shadcn UI
+- **AI & RAG:** LangChain, ChromaDB
+- **Local LLM Server:** Ollama
+- **Document Parsing:** PDF-Parse, Mammoth, OfficeParser
+
+---
+
+## 🚀 Getting Started
+
+### Prerequisites
+
+1. **Node.js** (v18 or higher)
+2. **Ollama**: Download and install from [ollama.ai](https://ollama.ai/).
+
+### 1. Set Up Local AI Models
+
+Once Ollama is installed, you need to pull the required models. Open your terminal and run:
+
+```bash
+# Pull the language model used for generating flashcards
+ollama pull qwen2.5:3b
+
+# Pull the embedding model used for document understanding
+ollama pull nomic-embed-text
+```
+
+*Note: Ensure the Ollama background service is running before starting the app.*
+
+### 2. Clone the Repository
+
+```bash
+git clone https://github.com/yourusername/flash-learn-ai.git
+cd flash-learn-ai
+```
+
+### 3. Install Dependencies
+
+```bash
+npm install
+# or
+yarn install
+# or
+pnpm install
+```
+
+### 4. Start the Development Server
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+---
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## 📖 How It Works
 
-## Learn More
+1. **Upload:** You upload a document (PDF, Docx, Pptx).
+2. **Extraction:** The app extracts raw text from your files.
+3. **Chunking & Embedding:** LangChain chunks the text and uses `nomic-embed-text` to create embeddings.
+4. **Topic Extraction:** `qwen2.5:3b` reads the document map and pulls out 3-6 major themes.
+5. **Generation:** For each theme, the app retrieves the most relevant text chunks and prompts the AI to generate high-quality, non-repetitive flashcards.
+6. **Export:** Choose your preferred export format and start studying!
 
-To learn more about Next.js, take a look at the following resources:
+---
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## 🤝 Contributing
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+We welcome contributions to make FlashLearnAI even better! 
 
-## Deploy on Vercel
+1. Fork the Project
+2. Create your Feature Branch (`git checkout -b feature/AmazingFeature`)
+3. Commit your Changes (`git commit -m 'Add some AmazingFeature'`)
+4. Push to the Branch (`git push origin feature/AmazingFeature`)
+5. Open a Pull Request
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+---
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## 📄 License
+
+Distributed under the MIT License. See `LICENSE` for more information.
+
+---
+
+## 🙏 Acknowledgements
+
+- [Next.js](https://nextjs.org/)
+- [Ollama](https://ollama.ai/)
+- [LangChain](https://js.langchain.com/)
+- [Tailwind CSS](https://tailwindcss.com/)

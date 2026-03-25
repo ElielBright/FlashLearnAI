@@ -1,48 +1,115 @@
-import * as fs from 'fs';
 import * as path from 'path';
-import officeParser from 'officeparser';
+import JSZip from 'jszip';
+import mammoth from 'mammoth';
 
 /**
- * Extracts raw text from an uploaded PPTX, DOCX, or PDF file buffers.
- * Uses a safe temporary file technique since officeparser primarily works with file paths.
+ * Extracts raw text from PPTX, DOCX, XLSX, or PDF file buffers
+ * using dedicated, battle-tested libraries for each format.
  */
 export async function extractTextFromFile(buffer: Buffer, originalFilename: string): Promise<string> {
-  const tempDir = path.join(process.cwd(), 'tmp');
-  
-  // Ensure temp directory exists
-  if (!fs.existsSync(tempDir)) {
-    fs.mkdirSync(tempDir, { recursive: true });
-  }
-
-  // Generate a unique filename to prevent collisions
-  const uniqueId = Math.random().toString(36).substring(2, 15);
-  const safeFilename = `${uniqueId}-${originalFilename.replace(/[^a-zA-Z0-9.-]/g, '_')}`;
-  const tempFilePath = path.join(tempDir, safeFilename);
+  const ext = path.extname(originalFilename).toLowerCase();
 
   try {
-    // Write buffer to temp file
-    fs.writeFileSync(tempFilePath, buffer);
-    
-    // Parse the office file
-    // @ts-ignore - officeparser TS definitions are occasionally missing parseOfficeAsync despite it existing at runtime.
-    const text = await officeParser.parseOfficeAsync(tempFilePath);
-    
-    if (!text) {
-      throw new Error("No text found in this presentation.");
+    let text = "";
+
+    switch (ext) {
+      case ".pptx":
+        text = await extractPptx(buffer);
+        break;
+      case ".docx":
+        text = await extractDocx(buffer);
+        break;
+      case ".pdf":
+        text = await extractPdf(buffer);
+        break;
+      case ".xlsx":
+        text = await extractXlsx(buffer);
+        break;
+      default:
+        throw new Error(`Unsupported file type: ${ext}`);
     }
-    
+
+    if (!text || text.trim().length === 0) {
+      throw new Error("No text content found in this document.");
+    }
+
     return text.trim();
   } catch (error) {
     console.error("Extraction error:", error);
     throw new Error(`Failed to extract text: ${error instanceof Error ? error.message : "Unknown error"}`);
-  } finally {
-    // Clean up temp file
-    if (fs.existsSync(tempFilePath)) {
-      try {
-        fs.unlinkSync(tempFilePath);
-      } catch (e) {
-        console.error("Failed to delete temp file:", e);
-      }
+  }
+}
+
+/**
+ * Extract text from PPTX by unzipping and parsing slide XML files.
+ * PPTX is a ZIP archive containing XML slides.
+ */
+async function extractPptx(buffer: Buffer): Promise<string> {
+  const zip = await JSZip.loadAsync(buffer);
+  const slideTexts: string[] = [];
+
+  // Get all slide XML files, sorted by slide number
+  const slideFiles = Object.keys(zip.files)
+    .filter(name => /^ppt\/slides\/slide\d+\.xml$/i.test(name))
+    .sort((a, b) => {
+      const numA = parseInt(a.match(/slide(\d+)/i)?.[1] || "0");
+      const numB = parseInt(b.match(/slide(\d+)/i)?.[1] || "0");
+      return numA - numB;
+    });
+
+  for (const slideFile of slideFiles) {
+    const xmlContent = await zip.files[slideFile].async("text");
+    // Extract all text between <a:t> tags (PowerPoint text elements)
+    const textMatches = xmlContent.match(/<a:t[^>]*>([^<]*)<\/a:t>/g);
+    if (textMatches) {
+      const slideText = textMatches
+        .map(match => match.replace(/<[^>]+>/g, ""))
+        .join(" ");
+      slideTexts.push(slideText);
     }
   }
+
+  return slideTexts.join("\n\n");
+}
+
+/**
+ * Extract text from DOCX using mammoth (very reliable).
+ */
+async function extractDocx(buffer: Buffer): Promise<string> {
+  const result = await mammoth.extractRawText({ buffer });
+  return result.value;
+}
+
+/**
+ * Extract text from PDF using pdf-parse.
+ */
+async function extractPdf(buffer: Buffer): Promise<string> {
+  // Dynamic import to avoid Next.js bundling issues with pdf-parse
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const pdfParse = require("pdf-parse");
+  const data = await pdfParse(buffer);
+  return data.text;
+}
+
+/**
+ * Extract text from XLSX by unzipping and parsing shared strings + sheet XML.
+ */
+async function extractXlsx(buffer: Buffer): Promise<string> {
+  const zip = await JSZip.loadAsync(buffer);
+  const texts: string[] = [];
+
+  // Parse shared strings (where Excel stores most text)
+  const sharedStringsFile = zip.files["xl/sharedStrings.xml"];
+  if (sharedStringsFile) {
+    const xml = await sharedStringsFile.async("text");
+    const matches = xml.match(/<t[^>]*>([^<]*)<\/t>/g);
+    if (matches) {
+      matches.forEach(match => {
+        const text = match.replace(/<[^>]+>/g, "");
+        if (text.trim()) texts.push(text);
+      });
+    }
+  }
+
+  return texts.join("\n");
 }

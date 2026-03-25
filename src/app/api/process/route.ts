@@ -9,6 +9,7 @@ export async function POST(req: NextRequest) {
   try {
     const formData = await req.formData();
     const file = formData.get("file") as File | null;
+    const userInstructions = (formData.get("instructions") as string) || "";
 
     if (!file) {
       return NextResponse.json({ error: "No file uploaded" }, { status: 400 });
@@ -26,7 +27,8 @@ export async function POST(req: NextRequest) {
     }
 
     console.log("Running map-reduce RAG pipeline to generate flashcards...");
-    const flashcards = await processRAGPipeline(rawText);
+    console.log("User instructions:", userInstructions || "(none)");
+    const flashcards = await processRAGPipeline(rawText, userInstructions);
 
     return NextResponse.json({ flashcards }, { status: 200 });
   } catch (error) {

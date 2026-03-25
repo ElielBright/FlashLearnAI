@@ -72,7 +72,8 @@ async function generateTopicMap(fullText: string): Promise<string[]> {
 async function generateFlashcardsForTopic(
   topic: string, 
   docsContent: string[],
-  docEmbeds: number[][]
+  docEmbeds: number[][],
+  userInstructions: string
 ): Promise<Flashcard[]> {
   // Retrieve the top 5 most relevant chunks for this specific topic using cosine similarity
   const topicEmbed = await embeddings.embedQuery(topic);
@@ -87,10 +88,14 @@ async function generateFlashcardsForTopic(
   const topChunks = scoredDocs.slice(0, 5).map(doc => doc.content);
   const contextText = topChunks.join("\n\n");
 
+  const extraInstructions = userInstructions.trim() 
+    ? `\n    ADDITIONAL USER INSTRUCTIONS: ${userInstructions}` 
+    : "";
+
   const prompt = PromptTemplate.fromTemplate(`
     You are an AI generating study flashcards. The current main topic is: {topic}.
     Using ONLY the context provided below, create 2 to 4 flashcards that accurately reflect the material.
-    Ensure "Subject A" is connected to "Subject B" when possible to provide deeper understanding.
+    Ensure "Subject A" is connected to "Subject B" when possible to provide deeper understanding.${extraInstructions}
     
     Return ONLY a valid JSON object with the shape:
     {{ "flashcards": [ {{ "front": "Question/Term?", "back": "Answer/Definition" }} ] }}
@@ -119,7 +124,7 @@ async function generateFlashcardsForTopic(
 /**
  * The main pipeline processing uploaded text.
  */
-export async function processRAGPipeline(fullText: string): Promise<Flashcard[]> {
+export async function processRAGPipeline(fullText: string, userInstructions: string = ""): Promise<Flashcard[]> {
   console.log("Starting RAG processing. Splitting text...");
   const textSplitter = new RecursiveCharacterTextSplitter({
     chunkSize: 1000,
@@ -141,13 +146,25 @@ export async function processRAGPipeline(fullText: string): Promise<Flashcard[]>
   
   for (const topic of topicMap) {
     console.log(`Generating flashcards for topic: ${topic}`);
-    const cards = await generateFlashcardsForTopic(topic, docsContent, docEmbeds);
+    const cards = await generateFlashcardsForTopic(topic, docsContent, docEmbeds, userInstructions);
     allFlashcards.push(...cards);
   }
 
-  // Deduplication if any exact matches accidentally form across overlapping chunks
-  const uniqueCards = Array.from(new Set(allFlashcards.map(a => JSON.stringify(a))))
-    .map(a => JSON.parse(a));
+  // Deduplicate based on the 'front' (question) to ensure no repeated questions
+  const seenQuestions = new Set<string>();
+  const uniqueCards: Flashcard[] = [];
+
+  for (const card of allFlashcards) {
+    if (!card || !card.front) continue;
+    
+    // Normalize question text to catch slight variations
+    const normalizedFront = card.front.trim().toLowerCase();
+    
+    if (!seenQuestions.has(normalizedFront)) {
+      seenQuestions.add(normalizedFront);
+      uniqueCards.push(card);
+    }
+  }
 
   return uniqueCards;
 }
